@@ -1,0 +1,246 @@
+﻿@{
+    ViewData["Title"] = "CRUD (AJAX + JSON)";
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title>@ViewData["Title"]</title>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background: #f4f4f4;
+        }
+
+        .btn {
+            margin-right: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h2>CRUD (in-memory) — AJAX + JSON</h2>
+
+    <form id="todoForm">
+        <input type="hidden" id="todoId" />
+        <div>
+            <label>Name</label><br />
+            <input id="Name" placeholder="Enter Name" required />
+        </div>
+        <br />
+        <div>
+            <label>Age</label><br />
+            <input id="Age" placeholder="Enter Age" required />
+        </div>
+        <br />
+        <div>
+            <label>Designation</label><br />
+            <input id="Designation" placeholder="Enter Designation" required />
+        </div>
+        <br />
+        <div style="margin-top:6px;">
+            <label><input type="checkbox" id="done" /> Done</label>
+        </div>
+        <div style="margin-top:8px;">
+            <button id="clearBtn" type="button">Clear</button>
+            <button id="saveBtn">Save</button>
+
+            <!-- Modal Structure -->
+            <div id="saveModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000;">
+                <div style="background:#fff; padding:20px; border-radius:10px; width:300px; margin:100px auto; position:relative; text-align:center;">
+                    <span id="closeSaveModal" style="position:absolute; top:10px; right:15px; cursor:pointer;">&times;</span>
+                    <h3>Success!</h3>
+                    <p>Data saved successfully.</p>
+                    <button id="okBtn" class="btn btn-success">OK</button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <table id="todoTable">
+        <thead>
+            <tr><th>Id</th><th>Name</th><th>Age</th><th>Designation</th><th>Done</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        const apiBase = '/api/todos';
+
+        $(document).ready(function () {
+            loadTodos();
+
+            $('#saveBtn').on('click', function (e) {
+                e.preventDefault();
+                saveTodo();
+                // Note: modal is no longer shown here immediately.
+            });
+
+            // Close modal when 'x' is clicked
+            $("#closeSaveModal").click(function(){
+                $("#saveModal").fadeOut();
+            });
+
+            // Close modal when OK button is clicked
+            $("#okBtn").click(function(){
+                $("#saveModal").fadeOut();
+            });
+
+            // Close modal if clicked outside content
+            $(window).click(function(e){
+                if(e.target.id == "saveModal"){
+                    $("#saveModal").fadeOut();
+                }
+            });
+
+            $('#clearBtn').on('click', function () {
+                clearForm();
+            });
+        });
+
+        function loadTodos() {
+            $.ajax({
+                url: apiBase,
+                method: 'GET',
+                dataType: 'json'
+            }).done(function (data) {
+                renderTable(data);
+            }).fail(function () {
+                alert('Failed to load todos');
+            });
+        }
+
+        function renderTable(items) {
+            const tbody = $('#todoTable tbody').empty();
+            items.forEach(function (i) {
+                const tr = $('<tr>');
+                tr.append($('<td>').text(i.id || i.Id));
+                tr.append($('<td>').text(i.name || i.Name));
+                tr.append($('<td>').text(i.age || i.Age));
+                tr.append($('<td>').text(i.designation || i.Designation));
+                tr.append($('<td>').text((i.done || i.Done) ? 'Yes' : 'No'));
+                const actions = $('<td>');
+
+                // Edit button with inline CSS
+                $('<button>')
+                    .text('Edit')
+                    .attr('style', 'background-color:#f0ad4e; color:white; border:none; padding:5px 10px; border-radius:5px; cursor:pointer; margin-right:5px;')
+                    .on('click', function () { editTodo(i.id || i.Id); })
+                    .appendTo(actions);
+
+                // Delete button with inline CSS
+                $('<button>')
+                    .text('Delete')
+                    .attr('style', 'background-color:#d9534f; color:white; border:none; padding:5px 10px; border-radius:5px; cursor:pointer;')
+                    .on('click', function () { deleteTodo(i.id || i.Id); })
+                    .appendTo(actions);
+
+                tr.append(actions);
+                tbody.append(tr);
+            });
+        }
+
+        function saveTodo() {
+            const id = $('#todoId').val();
+            const payload = {
+                Name: $('#Name').val(),
+                Age: $('#Age').val(),
+                Designation: $('#Designation').val(),
+                Done: $('#done').is(':checked')
+            };
+
+            // Disable Save button while request is in progress
+            $('#saveBtn').prop('disabled', true);
+
+            if (!id) {
+                // Create
+                $.ajax({
+                    url: apiBase,
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(payload)
+                }).done(function () {
+                    clearForm();
+                    loadTodos();
+                    // Show modal only after successful save
+                    $("#saveModal").fadeIn();
+                }).fail(function () {
+                    alert('Failed to create');
+                }).always(function () {
+                    $('#saveBtn').prop('disabled', false);
+                });
+            } else {
+                // Update
+                $.ajax({
+                    url: apiBase + '/' + id,
+                    method: 'PUT',
+                    contentType: 'application/json',
+                    data: JSON.stringify(payload)
+                }).done(function () {
+                    clearForm();
+                    loadTodos();
+                    // Show modal only after successful update
+                    $("#saveModal").fadeIn();
+                }).fail(function () {
+                    alert('Failed to update');
+                }).always(function () {
+                    $('#saveBtn').prop('disabled', false);
+                });
+            }
+        }
+
+        function editTodo(id) {
+            $.ajax({
+                url: apiBase + '/' + id,
+                method: 'GET',
+                dataType: 'json'
+            }).done(function (item) {
+                $('#todoId').val(item.id || item.Id);
+                $('#Name').val(item.name || item.Name);
+                $('#Age').val(item.age || item.Age);
+                $('#Designation').val(item.designation || item.Designation);
+                $('#done').prop('checked', item.done || item.Done);
+            }).fail(function () {
+                alert('Failed to fetch item for edit');
+            });
+        }
+
+        function deleteTodo(id) {
+            if (!confirm('Delete this item?')) return;
+            $.ajax({
+                url: apiBase + '/' + id,
+                method: 'DELETE'
+            }).done(function () {
+                loadTodos();
+            }).fail(function () {
+                alert('Failed to delete');
+            });
+        }
+
+        function clearForm() {
+            $('#todoId').val('');
+            $('#Name').val('');
+            $('#Age').val('');
+            $('#Designation').val('');
+            $('#done').prop('checked', false);
+        }
+    </script>
+</body>
+</html>
